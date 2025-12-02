@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Ecommerce Barbería YESHUA – Mateo Forero</title>
+
+<style>
+  :root {
+    --gold: #d4af37;
+    --black: #111;
+    --white: #fff;
+  }
+
+  body {
+    font-family: system-ui;
+    background-color: var(--black);
+    color: var(--white);
+    padding: 20px;
+    text-align: center;
+  }
+
+  h1 {
+    color: var(--gold);
+    margin-bottom: 20px;
+  }
+
+  #categoria {
+    padding: 10px;
+    background: var(--gold);
+    border: none;
+    border-radius: 6px;
+    margin-bottom: 20px;
+    color: var(--black);
+    font-weight: bold;
+  }
+
+  #productos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .producto {
+    background: var(--white);
+    color: var(--black);
+    width: 240px;
+    padding: 12px;
+    border-radius: 12px;
+    box-shadow: 0 0 10px rgba(255,255,255,0.1);
+    transition: transform .2s;
+  }
+
+  .producto:hover {
+    transform: scale(1.03);
+  }
+
+  .producto img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+
+  .producto button {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--gold);
+    color: var(--black);
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  /* CARRITO */
+  .carrito {
+    margin: 40px auto;
+    padding: 20px;
+    background: var(--white);
+    color: var(--black);
+    width: 350px;
+    border-radius: 12px;
+  }
+
+  #lista-carrito li {
+    margin-bottom: 8px;
+    list-style: none;
+  }
+
+  .btn-qty {
+    padding: 2px 6px;
+    background: var(--gold);
+    border: none;
+    margin: 0 4px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+
+  #btn-vaciar, #btn-finalizar {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  #btn-vaciar {
+    background: #b21f1f;
+    color: white;
+  }
+
+  #btn-finalizar {
+    background: #007bff;
+    color: white;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>🍽️ Ecommerce Servicios de Barbería YESHUA – Mateo Forero</h1>
+
+<!-- FILTRO -->
+<select id="categoria">
+  <option value="todos">Todos los servicios</option>
+  <option value="cortes">Cortes</option>
+  <option value="barba">Barba</option>
+  <option value="cejas">Cejas</option>
+</select>
+
+<!-- PRODUCTOS -->
+<div id="productos"></div>
+
+<!-- CARRITO -->
+<div class="carrito">
+    <h2>🧾 Carrito (<span id="cantidad-carrito">0</span>)</h2>
+
+    <ul id="lista-carrito"></ul>
+
+    <p>Subtotal: <strong id="subtotal-text">$0</strong></p>
+    <p>Impuestos (19%): <strong id="impuestos-text">$0</strong></p>
+    <p>Descuento: <strong id="descuento-text">$0</strong></p>
+    <p>Total: <strong id="total-text">$0</strong></p>
+
+    <button id="btn-vaciar">🧼 Vaciar Carrito</button>
+    <button id="btn-finalizar">💳 Finalizar compra</button>
+
+    <div id="paypal-button-container" style="margin-top: 12px;"></div>
+</div>
+
+<!-- PAYPAL SDK -->
+<script src="https://www.paypal.com/sdk/js?client-id=sb&currency=USD"></script>
+
+<script>
+/* ============================================================
+   DATASET – TUS SERVICIOS (IMÁGENES INTACTAS)
+============================================================ */
+const productos = [
+  { id: 1, nombre: "Corte de pelo sencillo", categoria:"cortes", precio: 18000, imagen:"https://albertodugarte.com/wp-content/uploads/2025/02/548eac4e-fbc5-413f-b109-f30e8d4c19af.jpg" },
+  { id: 2, nombre: "Corte y barba", categoria:"barba", precio: 26000, imagen:"https://www.bellaroma.mx/wp-content/uploads/2021/07/barba-estilo-verdi.jpg" },
+  { id: 3, nombre: "Diseño, cejas y corte", categoria:"cortes", precio: 20000, imagen:"https://2356021.fs1.hubspotusercontent-na1.net/hubfs/2356021/linea%20en%20la%20ceja%20hombre%20barberia%202.webp" },
+  { id: 4, nombre: "Cejas", categoria:"cejas", precio: 4000, imagen:"https://2356021.fs1.hubspotusercontent-na1.net/hubfs/2356021/linea%20en%20la%20ceja%20hombre%20barberia%203.webp" },
+  { id: 5, nombre: "Barba", categoria:"barba", precio: 15000, imagen:"https://www.bellaroma.mx/wp-content/uploads/2021/07/barba-degradada.jpg" }
+];
+
+let carrito = new Map();
+const formato = new Intl.NumberFormat("es-CO",{ style:"currency", currency:"COP" });
+
+const contProd = document.querySelector("#productos");
+const listaCarrito = document.querySelector("#lista-carrito");
+
+/* RENDER DE PRODUCTOS */
+function renderProductos(filtro="todos"){
+  contProd.innerHTML = "";
+  const lista = filtro==="todos" ? productos : productos.filter(p=>p.categoria===filtro);
+
+  lista.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "producto";
+    div.innerHTML = `
+      <img src="${p.imagen}" alt="${p.nombre}">
+      <h3>${p.nombre}</h3>
+      <p>${formato.format(p.precio)}</p>
+      <button data-add="${p.id}">Agregar</button>
+    `;
+    contProd.appendChild(div);
+  });
+}
+
+/* EVENTOS DE AGREGAR */
+document.addEventListener("click", e=>{
+  if(e.target.dataset.add){
+    const id = Number(e.target.dataset.add);
+    const prod = productos.find(p=>p.id===id);
+
+    const prev = carrito.get(id);
+    carrito.set(id, prev ? {...prev, cantidad: prev.cantidad+1} : {...prod, cantidad:1});
+    guardarCarrito();
+    renderCarrito();
+  }
+});
+
+/* RENDER CARRITO */
+function renderCarrito(){
+  listaCarrito.innerHTML = "";
+  let subtotal = 0;
+  let items = 0;
+
+  carrito.forEach(item=>{
+    subtotal += item.precio * item.cantidad;
+    items += item.cantidad;
+
+    const li = document.createElement("li");
+    li.innerHTML = `
+      ${item.nombre} — ${formato.format(item.precio)}  
+      <button class="btn-qty" data-dec="${item.id}">−</button>
+      <span>${item.cantidad}</span>
+      <button class="btn-qty" data-inc="${item.id}">+</button>
+      <button class="btn-qty" data-del="${item.id}">❌</button>
+    `;
+    listaCarrito.appendChild(li);
+  });
+
+  document.querySelector("#cantidad-carrito").textContent = items;
+
+  const impuestos = subtotal * 0.19;
+  const descuento = subtotal > 60000 ? 5000 : 0;
+  const total = subtotal + impuestos - descuento;
+
+  document.querySelector("#subtotal-text").textContent = formato.format(subtotal);
+  document.querySelector("#impuestos-text").textContent = formato.format(impuestos);
+  document.querySelector("#descuento-text").textContent = formato.format(descuento);
+  document.querySelector("#total-text").textContent = formato.format(total);
+
+  if(total > 0){
+    paypal.Buttons({
+      createOrder: (data,actions)=>{
+        return actions.order.create({
+          purchase_units:[{ amount:{ value: (total/4000).toFixed(2) } }]
+        });
+      },
+      onApprove: ()=>alert("Pago recibido ✔️")
+    }).render("#paypal-button-container");
+  } else {
+    document.querySelector("#paypal-button-container").innerHTML = "";
+  }
+}
+
+/* BOTONES + / - / ELIMINAR */
+document.addEventListener("click", e=>{
+  const id = Number(e.target.dataset.inc || e.target.dataset.dec || e.target.dataset.del);
+  if(!id) return;
+
+  if(e.target.dataset.inc){
+    carrito.get(id).cantidad++;
+  }
+  else if(e.target.dataset.dec){
+    if(carrito.get(id).cantidad > 1) carrito.get(id).cantidad--;
+  }
+  else if(e.target.dataset.del){
+    carrito.delete(id);
+  }
+
+  guardarCarrito();
+  renderCarrito();
+});
+
+/* Vaciar */
+document.querySelector("#btn-vaciar").onclick=()=>{
+  carrito = new Map();
+  guardarCarrito();
+  renderCarrito();
+};
+
+/* Finalizar */
+document.querySelector("#btn-finalizar").onclick=()=>{
+  if(carrito.size===0) return alert("El carrito está vacío.");
+  alert("¡Compra finalizada!");
+  carrito = new Map();
+  guardarCarrito();
+  renderCarrito();
+};
+
+/* Filtro categoría */
+document.querySelector("#categoria").onchange = e=>{
+  renderProductos(e.target.value);
+};
+
+/* Persistencia */
+function guardarCarrito(){
+  localStorage.setItem("carrito", JSON.stringify([...carrito]));
+}
+
+function cargarCarrito(){
+  const data = JSON.parse(localStorage.getItem("carrito"));
+  if(data) carrito = new Map(data);
+}
+
+cargarCarrito();
+renderProductos();
+renderCarrito();
+</script>
+
+</body>
+</html>
